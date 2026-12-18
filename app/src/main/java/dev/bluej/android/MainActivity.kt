@@ -9,7 +9,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,20 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -49,12 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,7 +67,9 @@ import dev.bluej.android.ui.diagram.NewClassDialog
 import dev.bluej.android.ui.diagram.ObjectBenchTray
 import dev.bluej.android.ui.diagram.ObjectInstanceUi
 import dev.bluej.android.ui.diagram.ObjectMethodSheet
+import dev.bluej.android.ui.editor.JavaEditorScreen
 import dev.bluej.android.ui.projects.ProjectsScreen
+import dev.bluej.android.ui.terminal.TerminalScreen
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -117,8 +105,8 @@ class MainActivity : ComponentActivity() {
     private var edges by mutableStateOf<List<DependencyEdge>>(emptyList())
     private var selectedClassName by mutableStateOf<String?>(null)
     private var openEditorClassName by mutableStateOf<String?>(null)
-    private var editorText by mutableStateOf(TextFieldValue(""))
-    private val undoStack = mutableStateListOf<String>()
+    private var editorText by mutableStateOf("")
+    private var editorTargetLine by mutableStateOf<Int?>(null)
     private var diagnostics by mutableStateOf<List<CompileDiagnostic>>(emptyList())
     private var isCompiling by mutableStateOf(false)
     private var statusMessage by mutableStateOf("Ready")
@@ -198,7 +186,8 @@ class MainActivity : ComponentActivity() {
             loadClassIntoEditor(project, firstClass)
         } else {
             openEditorClassName = null
-            editorText = TextFieldValue("")
+            editorText = ""
+            editorTargetLine = null
             statusMessage = "Empty project — tap New Class to begin"
         }
     }
@@ -237,7 +226,7 @@ class MainActivity : ComponentActivity() {
         edges = allEdges
     }
 
-    private fun loadClassIntoEditor(project: BlueJProject, className: String) {
+    private fun loadClassIntoEditor(project: BlueJProject, className: String, targetLine: Int? = null) {
         val file = project.rootDir().resolve("$className.java")
         val content = if (Files.isRegularFile(file)) {
             file.toFile().readText(StandardCharsets.UTF_8)
@@ -245,15 +234,28 @@ class MainActivity : ComponentActivity() {
             ""
         }
         openEditorClassName = className
-        undoStack.clear()
-        editorText = TextFieldValue(content)
+        editorText = content
+        editorTargetLine = targetLine?.takeIf { it > 0 }
+    }
+
+    private fun jumpToEditorLine(fileName: String, lineNumber: Int): Boolean {
+        val target = cards.firstOrNull { fileName.endsWith("${it.model.name}.java") }?.model?.name
+            ?: return false
+        if (openEditorClassName != target) {
+            saveCurrentEditorFile()
+            val project = projectRepository.openProject(activeProjectName)
+            loadClassIntoEditor(project, target, lineNumber)
+        } else {
+            editorTargetLine = lineNumber.takeIf { it > 0 }
+        }
+        return true
     }
 
     private fun saveCurrentEditorFile() {
         val className = openEditorClassName ?: return
         val project = projectRepository.openProject(activeProjectName)
         val file = project.rootDir().resolve("$className.java")
-        file.toFile().writeText(editorText.text, StandardCharsets.UTF_8)
+        file.toFile().writeText(editorText, StandardCharsets.UTF_8)
         refreshProjectDiagram(project)
     }
 
@@ -276,7 +278,8 @@ class MainActivity : ComponentActivity() {
             val next = updated.targets().firstOrNull()?.name()
             if (next != null) loadClassIntoEditor(updated, next) else {
                 openEditorClassName = null
-                editorText = TextFieldValue("")
+                editorText = ""
+                editorTargetLine = null
             }
         }
         if (selectedClassName == className) selectedClassName = updated.targets().firstOrNull()?.name()
@@ -312,6 +315,9 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 isCompiling = false
                 result.onSuccess { compileResult ->
+                    if (compileResult.success()) {
+                        benchInstances.clear()
+                    }
                     diagnostics = compileResult.diagnostics()
                     refreshProjectDiagram(project, compileSuccess = compileResult.success())
                     statusMessage = if (compileResult.success()) {
@@ -499,11 +505,8 @@ class MainActivity : ComponentActivity() {
                     onSelectSecondaryPane = { tabletSecondaryPane = it },
                     actions = runnerActions,
                     onOpenProjects = { tabletSecondaryPane = SecondaryPane.Projects },
-                    onJumpToEditorLine = { fileName ->
-                        val target = cards.firstOrNull { fileName.endsWith("${it.model.name}.java") }?.model?.name
-                        if (target != null) {
-                            val project = projectRepository.openProject(activeProjectName)
-                            loadClassIntoEditor(project, target)
+                    onJumpToEditorLine = { fileName, lineNumber ->
+                        if (jumpToEditorLine(fileName, lineNumber)) {
                             tabletSecondaryPane = SecondaryPane.Editor
                         }
                     }
@@ -515,11 +518,8 @@ class MainActivity : ComponentActivity() {
                     benchExpanded = benchExpandedOnPhone,
                     onToggleBench = { benchExpandedOnPhone = !benchExpandedOnPhone },
                     actions = runnerActions,
-                    onJumpToEditorLine = { fileName ->
-                        val target = cards.firstOrNull { fileName.endsWith("${it.model.name}.java") }?.model?.name
-                        if (target != null) {
-                            val project = projectRepository.openProject(activeProjectName)
-                            loadClassIntoEditor(project, target)
+                    onJumpToEditorLine = { fileName, lineNumber ->
+                        if (jumpToEditorLine(fileName, lineNumber)) {
                             phonePane = PrimaryPane.Editor
                         }
                     }
@@ -629,7 +629,7 @@ class MainActivity : ComponentActivity() {
         benchExpanded: Boolean,
         onToggleBench: () -> Unit,
         actions: RunnerUiActions,
-        onJumpToEditorLine: (String) -> Unit
+        onJumpToEditorLine: (String, Int) -> Unit
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Top App Bar
@@ -756,7 +756,7 @@ class MainActivity : ComponentActivity() {
         onSelectSecondaryPane: (SecondaryPane) -> Unit,
         actions: RunnerUiActions,
         onOpenProjects: () -> Unit,
-        onJumpToEditorLine: (String) -> Unit
+        onJumpToEditorLine: (String, Int) -> Unit
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Top bar with project title & VM activity bar
@@ -918,254 +918,41 @@ class MainActivity : ComponentActivity() {
             shape = RoundedCornerShape(5.dp),
             border = BorderStroke(1.dp, BlueJColors.PaneBorder)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // File Tabs
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(BlueJColors.WindowBackground)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    for (card in cards) {
-                        val isOpen = card.model.name == openEditorClassName
-                        Box(
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 36.dp)
-                                .background(
-                                    if (isOpen) Color.White else Color(0xFFDCDCDC),
-                                    RoundedCornerShape(4.dp)
-                                )
-                                .border(1.dp, BlueJColors.PaneBorder, RoundedCornerShape(4.dp))
-                                .clickable {
-                                    saveCurrentEditorFile()
-                                    val project = projectRepository.openProject(activeProjectName)
-                                    loadClassIntoEditor(project, card.model.name)
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "${card.model.name}.java",
-                                fontSize = 12.sp,
-                                fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    }
-                }
-
-                // Inline Compile Error Banner
-                val activeErrors = diagnostics.filter { diag ->
-                    val current = openEditorClassName
-                    current != null && diag.filePath().endsWith("$current.java")
-                }
-                if (activeErrors.isNotEmpty()) {
-                    val first = activeErrors.first()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFFFFE6E6))
-                            .border(1.dp, BlueJColors.StopDarkRed)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Line ${first.line()}: ${first.message()}",
-                            color = BlueJColors.StopDarkRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { compileActiveProject() }) {
-                            Text("Recompile", fontSize = 11.sp, color = BlueJColors.StopDarkRed)
-                        }
-                    }
-                }
-
-                // Scope-coloured Java Editor surface
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(6.dp)
-                        .background(BlueJColors.ScopeClass, RoundedCornerShape(4.dp))
-                        .border(1.dp, BlueJColors.ScopeClassBorder, RoundedCornerShape(4.dp))
-                        .padding(8.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    BasicTextField(
-                        value = editorText,
-                        onValueChange = { next ->
-                            if (next.text != editorText.text) {
-                                undoStack.add(editorText.text)
-                            }
-                            editorText = next
-                        },
-                        textStyle = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                            color = Color(0xFF111111)
-                        ),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(BlueJColors.ScopeMethod, RoundedCornerShape(3.dp))
-                            .border(1.dp, BlueJColors.ScopeMethodBorder, RoundedCornerShape(3.dp))
-                            .padding(8.dp)
-                    )
-                }
-
-                // Java Quick-Symbol Bar for Phone
-                if (showQuickSymbolBar) {
-                    val symbols = listOf("{", "}", "(", ")", ";", ".", "\"", "=", "Tab", "Undo")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(BlueJColors.WindowBackground)
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        for (sym in symbols) {
-                            OutlinedButton(
-                                onClick = {
-                                    when (sym) {
-                                        "Undo" -> {
-                                            if (undoStack.isNotEmpty()) {
-                                                val prev = undoStack.removeAt(undoStack.lastIndex)
-                                                editorText = TextFieldValue(prev, TextRange(prev.length))
-                                            }
-                                        }
-                                        "Tab" -> insertEditorToken("    ")
-                                        else -> insertEditorToken(sym)
-                                    }
-                                },
-                                modifier = Modifier.defaultMinSize(minWidth = 42.dp, minHeight = 40.dp)
-                            ) {
-                                Text(
-                                    text = sym,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            JavaEditorScreen(
+                activeFileName = openEditorClassName?.let { "$it.java" },
+                content = editorText,
+                diagnostics = diagnostics,
+                onContentChange = { editorText = it },
+                onRecompileClick = { compileActiveProject() },
+                openFiles = cards.map { "${it.model.name}.java" },
+                onSelectFile = { fileName ->
+                    saveCurrentEditorFile()
+                    val project = projectRepository.openProject(activeProjectName)
+                    loadClassIntoEditor(project, fileName.removeSuffix(".java"))
+                },
+                editorTargetLine = editorTargetLine,
+                showSymbolBar = showQuickSymbolBar
+            )
         }
     }
 
-    private fun insertEditorToken(token: String) {
-        undoStack.add(editorText.text)
-        val sel = editorText.selection
-        val start = minOf(sel.start, sel.end)
-        val end = maxOf(sel.start, sel.end)
-        val updated = editorText.text.replaceRange(start, end, token)
-        val cursor = start + token.length
-        editorText = TextFieldValue(updated, TextRange(cursor))
-    }
-
     @Composable
-    private fun TerminalPane(onJumpToEditorLine: (String) -> Unit) {
-        var stdinText by remember { mutableStateOf("") }
-
+    private fun TerminalPane(onJumpToEditorLine: (String, Int) -> Unit) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = BlueJColors.TerminalSurface,
             shape = RoundedCornerShape(5.dp),
             border = BorderStroke(1.dp, BlueJColors.PaneBorder)
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(BlueJColors.WindowBackground)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Terminal", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedButton(
-                            onClick = { terminalEvents.clear() },
-                            modifier = Modifier.defaultMinSize(minHeight = 40.dp)
-                        ) {
-                            Text("Clear", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = { resetVirtualMachine() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BlueJColors.StopDarkRed,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.defaultMinSize(minHeight = 40.dp)
-                        ) {
-                            Text("STOP", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
+            TerminalScreen(
+                events = terminalEvents,
+                onClearClick = { terminalEvents.clear() },
+                onStopClick = { resetVirtualMachine() },
+                onSendStdin = { line -> sendTerminalStdin(line) },
+                onStackFrameClick = { frame ->
+                    onJumpToEditorLine(frame.fileName(), frame.lineNumber())
                 }
-
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    items(terminalEvents) { event ->
-                        val color = when (event.kind()) {
-                            TerminalEvent.Kind.STDOUT -> BlueJColors.TerminalStdout
-                            TerminalEvent.Kind.STDIN_ECHO -> BlueJColors.TerminalStdin
-                            TerminalEvent.Kind.METHOD_CALL -> BlueJColors.TerminalMethodCall
-                            TerminalEvent.Kind.STDERR -> BlueJColors.TerminalStderr
-                            TerminalEvent.Kind.STACK_FRAME -> BlueJColors.TerminalLink
-                        }
-                        val frame = event.stackFrame()
-                        Text(
-                            text = event.text(),
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            color = color,
-                            textDecoration = if (frame != null) TextDecoration.Underline else TextDecoration.None,
-                            modifier = if (frame != null) {
-                                Modifier.clickable { onJumpToEditorLine(frame.fileName()) }
-                            } else {
-                                Modifier
-                            }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = stdinText,
-                        onValueChange = { stdinText = it },
-                        placeholder = { Text("stdin...", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            if (stdinText.isNotEmpty()) {
-                                sendTerminalStdin(stdinText)
-                                stdinText = ""
-                            }
-                        },
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Text("Send", fontSize = 12.sp)
-                    }
-                }
-            }
+            )
         }
     }
 

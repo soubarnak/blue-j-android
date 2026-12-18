@@ -1,3 +1,8 @@
+import java.net.URI
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -68,7 +73,40 @@ android {
     }
 }
 
+val jrtBootstrapStubsDir = layout.buildDirectory.dir("generated/jrt-bootstrap-stubs")
+
+val extractJrtBootstrapStubs by tasks.registering {
+    val outputDir = jrtBootstrapStubsDir
+    val bootstrapClasses = listOf(
+        "java/lang/invoke/StringConcatFactory.class",
+        "java/lang/invoke/StringConcatException.class",
+        "java/lang/invoke/LambdaMetafactory.class",
+        "java/lang/invoke/LambdaConversionException.class",
+        "java/lang/runtime/ObjectMethods.class",
+        "java/lang/Record.class"
+    )
+    inputs.property("bootstrapClasses", bootstrapClasses)
+    inputs.property("javaVersion", System.getProperty("java.version"))
+    outputs.dir(outputDir)
+    doLast {
+        val outRoot = outputDir.get().asFile.toPath()
+        val jrtFs = FileSystems.getFileSystem(URI.create("jrt:/"))
+        for (relPath in bootstrapClasses) {
+            val src = jrtFs.getPath("/modules/java.base", relPath)
+            val dst = outRoot.resolve(relPath)
+            Files.createDirectories(dst.parent)
+            Files.copy(
+                src,
+                dst,
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        }
+    }
+}
+
 val extractJavaStdlibStubs by tasks.registering(Zip::class) {
+    dependsOn(extractJrtBootstrapStubs)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(provider {
         val sdkDir = android.sdkDirectory
         val androidJar = file("$sdkDir/platforms/android-${android.compileSdk}/android.jar")
@@ -76,6 +114,7 @@ val extractJavaStdlibStubs by tasks.registering(Zip::class) {
     }) {
         include("java/**", "javax/**")
     }
+    from(jrtBootstrapStubsDir)
     archiveFileName.set("java-stdlib-stubs.jar")
     destinationDirectory.set(generatedAssetsDir)
 }
