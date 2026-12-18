@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -183,8 +184,15 @@ public final class RunnerEngine {
             QueueInputStream stdinStream = new QueueInputStream();
             EventBufferStream outBuffer = new EventBufferStream(TerminalEvent.Kind.STDOUT, safeListener);
             EventBufferStream errBuffer = new EventBufferStream(TerminalEvent.Kind.STDERR, safeListener);
-            PrintStream capturedOut = new PrintStream(outBuffer, true, StandardCharsets.UTF_8);
-            PrintStream capturedErr = new PrintStream(errBuffer, true, StandardCharsets.UTF_8);
+            PrintStream capturedOut;
+            PrintStream capturedErr;
+            try {
+                String utf8 = StandardCharsets.UTF_8.name();
+                capturedOut = new PrintStream(outBuffer, true, utf8);
+                capturedErr = new PrintStream(errBuffer, true, utf8);
+            } catch (UnsupportedEncodingException e) {
+                throw new AssertionError("UTF-8 encoding is required", e);
+            }
 
             this.activeStdin = stdinStream;
             this.activeListener = safeListener;
@@ -434,6 +442,15 @@ public final class RunnerEngine {
     private record MethodMatch(Method method, Object[] coercedArgs) {
     }
 
+    private static void checkBounds(byte[] b, int off, int len) {
+        if (b == null) {
+            throw new NullPointerException("Buffer must not be null");
+        }
+        if (off < 0 || len < 0 || off > b.length - len) {
+            throw new IndexOutOfBoundsException();
+        }
+    }
+
     /**
      * OutputStream that emits {@link TerminalEvent}s per line or explicit flush.
      */
@@ -458,7 +475,7 @@ public final class RunnerEngine {
 
         @Override
         public synchronized void write(byte[] b, int off, int len) {
-            Objects.checkFromIndexSize(off, len, b.length);
+            checkBounds(b, off, len);
             for (int i = 0; i < len; i++) {
                 write(b[off + i]);
             }
@@ -476,7 +493,7 @@ public final class RunnerEngine {
         }
 
         private void emitBuffer() {
-            String text = buffer.toString(StandardCharsets.UTF_8);
+            String text = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
             buffer.reset();
             listener.accept(new TerminalEvent(kind, text));
         }
@@ -515,7 +532,7 @@ public final class RunnerEngine {
 
         @Override
         public int read(byte[] b, int off, int len) throws IOException {
-            Objects.checkFromIndexSize(off, len, b.length);
+            checkBounds(b, off, len);
             if (len == 0) {
                 return 0;
             }

@@ -102,7 +102,9 @@ class AndroidRunnerClient(
     }
 
     override fun loadDex(dexBytes: ByteArray) {
-        transactUnit(RunnerProtocol.TX_LOAD_DEX) { data ->
+        val binder = ensureBoundBinder()
+            ?: throw IllegalStateException("Runner service did not connect")
+        transactUnitWithBinder(binder, RunnerProtocol.TX_LOAD_DEX) { data ->
             data.writeByteArray(dexBytes)
         }
     }
@@ -232,6 +234,10 @@ class AndroidRunnerClient(
 
     private fun transactUnit(code: Int, writePayload: (Parcel) -> Unit) {
         val binder = ensureBoundBinder() ?: return
+        transactUnitWithBinder(binder, code, writePayload)
+    }
+
+    private fun transactUnitWithBinder(binder: IBinder, code: Int, writePayload: (Parcel) -> Unit) {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         try {
