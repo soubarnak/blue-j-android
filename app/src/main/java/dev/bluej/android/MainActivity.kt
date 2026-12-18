@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -132,6 +133,7 @@ class MainActivity : ComponentActivity() {
         val projectsRoot = File(filesDir, "bluej_projects").toPath()
         projectRepository = ProjectRepository(projectsRoot)
         runnerClient = AndroidRunnerClient(applicationContext)
+        runnerClient.bind()
         initializeProjects()
 
         setContent {
@@ -644,13 +646,15 @@ class MainActivity : ComponentActivity() {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     BlueJChromeButton(
                         label = activeProjectName,
                         contentDesc = "Project Menu",
-                        onClick = { onSelectPane(PrimaryPane.Projects) }
+                        onClick = { onSelectPane(PrimaryPane.Projects) },
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     BlueJChromeButton(
                         label = "+ Class",
@@ -666,9 +670,9 @@ class MainActivity : ComponentActivity() {
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    VmActivityIndicator(active = isCompiling, modifier = Modifier.width(42.dp))
+                    VmActivityIndicator(active = isCompiling, modifier = Modifier.width(32.dp))
                     BlueJChromeButton(
                         label = "↻",
                         contentDesc = "Reset Virtual Machine",
@@ -711,6 +715,31 @@ class MainActivity : ComponentActivity() {
                     PrimaryPane.Terminal -> TerminalPane(onJumpToEditorLine = onJumpToEditorLine)
                     PrimaryPane.Projects -> ProjectsPane()
                 }
+            }
+
+            // Compact Status Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(BlueJColors.StatusBarBg)
+                    .border(BorderStroke(1.dp, Color(0xFFB5B5B5)))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = statusMessage,
+                    fontSize = 12.sp,
+                    color = Color(0xFF222222),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${cards.size} classes • ${benchInstances.size} objects",
+                    fontSize = 11.sp,
+                    color = Color(0xFF444444)
+                )
             }
 
             // Persistent 4-tab Bottom Navigation
@@ -992,6 +1021,7 @@ private fun BlueJChromeButton(
 ) {
     OutlinedButton(
         onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color(0xFFF4F4F4),
             contentColor = Color(0xFF111111)
@@ -999,7 +1029,7 @@ private fun BlueJChromeButton(
         border = BorderStroke(1.dp, Color(0xFF8E8E8E)),
         shape = RoundedCornerShape(4.dp),
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minWidth = 36.dp, minHeight = 48.dp)
             .semantics { contentDescription = contentDesc }
     ) {
         Text(

@@ -182,6 +182,12 @@ fun ClassActionSheet(
                             )
                         }
                     }
+                } else if (card.compileStatus != CompileStatus.COMPILED) {
+                    Text(
+                        text = "Compile first to create objects or run main().",
+                        fontSize = 12.sp,
+                        color = Color(0xFF555555)
+                    )
                 }
                 OutlinedButton(
                     onClick = onOpenEditor,

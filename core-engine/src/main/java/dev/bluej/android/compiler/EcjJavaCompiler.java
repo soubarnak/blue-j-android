@@ -8,6 +8,7 @@ import org.eclipse.jdt.internal.compiler.batch.FileSystem;
 import org.eclipse.jdt.internal.compiler.batch.Main;
 import org.eclipse.jdt.internal.compiler.util.Util;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -87,6 +88,21 @@ public final class EcjJavaCompiler {
             List<CompileDiagnostic> diagnostics
     ) {
         return new Main(out, err, false) {
+            @Override
+            public File getJavaHome() {
+                File home = super.getJavaHome();
+                if (home != null) {
+                    return home;
+                }
+                if (bootclasspathPath != null) {
+                    File parent = new File(bootclasspathPath).getParentFile();
+                    if (parent != null && parent.isDirectory()) {
+                        return parent;
+                    }
+                }
+                return new File(".");
+            }
+
             @Override
             public IErrorHandlingPolicy getHandlingPolicy() {
                 if (this.compilerOptions != null) {
