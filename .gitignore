@@ -1,0 +1,12 @@
+# Local reference clone of upstream BlueJ-Greenfoot
+BlueJ-Greenfoot/
+
+# Gradle, Kotlin, and Android build outputs
+.gradle/
+.kotlin/
+build/
+*/build/
+local.properties
+*.apk
+.idea/
+*.iml

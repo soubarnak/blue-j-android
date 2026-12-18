@@ -1,0 +1,1812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlueJ for Android — Interactive UI Prototype</title>
+  <style>
+    :root {
+      /* Exact Upstream BlueJ Colour Palette */
+      --bj-window-bg: #E5E5E5;
+      --bj-class-diagram-bg: #F9F7F2;
+      --bj-object-bench-bg: #EFEDE8;
+      --bj-pane-border: #808080;
+      --bj-pane-radius: 5px;
+
+      --bj-class-card: #EFCC95;
+      --bj-class-card-hover: #F5DEC0;
+      --bj-test-card: #A6BF89;
+      --bj-package-card: #BD85AA;
+      --bj-text-card: #C5CDCE;
+      --bj-stripe-uncompiled: #9E8B74;
+      --bj-stripe-error: #AA503C;
+
+      --bj-object-card: #E34747;
+      --bj-object-card-hover: #EC6666;
+      --bj-vm-navy: #000080;
+      --bj-vm-border: #BEBEBE;
+      --bj-reset-arrow: #8C8C8C;
+      --bj-stop-darkred: #8B0000;
+
+      /* Java Editor Scope & Token Colours */
+      --bj-editor-bg: #FFFFFF;
+      --bj-scope-class: #E1F8E1;
+      --bj-scope-class-border: #BCDABC;
+      --bj-scope-method: #FAFAB4;
+      --bj-scope-method-border: #D7D7CD;
+      --bj-scope-selection: #E9E9F8;
+      --bj-scope-selection-border: #BCBCD2;
+      --bj-scope-loop: #F8E9F8;
+      --bj-scope-loop-border: #D2B1D2;
+
+      --bj-tok-kw1: #660033;
+      --bj-tok-kw2: #CC0000;
+      --bj-tok-kw3: #006699;
+      --bj-tok-str: #006600;
+      --bj-tok-javadoc: #000099;
+      --bj-tok-comment: #999999;
+      --bj-tok-invalid: #FF3300;
+      --bj-tok-caret: #FF0064;
+
+      /* Terminal Colours */
+      --bj-terminal-bg: #FBFBFB;
+      --bj-term-out: #000000;
+      --bj-term-in: #0000FF;
+      --bj-term-record: #A52A2A;
+      --bj-term-err: #FF0000;
+      --bj-term-link: #FF6060;
+
+      --bj-focus-ring: #005FCC;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+      background: #23272E;
+      color: #1A1A1A;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 3px solid var(--bj-focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Prototype Control Bar (outside Android frame) */
+    .proto-toolbar {
+      width: 100%;
+      max-width: 1060px;
+      background: #171A20;
+      color: #F2F4F8;
+      border: 1px solid #3A404D;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .proto-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .proto-badge {
+      background: #EFCC95;
+      color: #1A1A1A;
+      border: 1px solid #000000;
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .proto-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .proto-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .proto-label {
+      font-size: 12px;
+      color: #B4BCC9;
+      font-weight: 600;
+    }
+
+    .proto-btn {
+      background: #2C323D;
+      color: #EEF1F6;
+      border: 1px solid #4A5263;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .proto-btn:hover {
+      background: #3A4250;
+    }
+
+    .proto-btn.active {
+      background: #EFCC95;
+      color: #000000;
+      border-color: #000000;
+    }
+
+    /* Device Frame */
+    .device-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      flex: 1;
+    }
+
+    .android-frame {
+      background: var(--bj-window-bg);
+      border: 10px solid #111318;
+      border-radius: 26px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: width 0.2s ease, height 0.2s ease;
+    }
+
+    .android-frame.phone {
+      width: 390px;
+      height: 844px;
+      max-width: 100%;
+    }
+
+    .android-frame.tablet {
+      width: 1024px;
+      height: 680px;
+      max-width: 100%;
+      border-radius: 18px;
+    }
+
+    /* Android Status Bar */
+    .android-statusbar {
+      height: 24px;
+      background: #D4D4D4;
+      border-bottom: 1px solid #B5B5B5;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: #222;
+      flex-shrink: 0;
+    }
+
+    /* BlueJ App Shell */
+    .bj-app {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bj-window-bg);
+      position: relative;
+    }
+
+    /* Top Bar */
+    .bj-topbar {
+      background: var(--bj-window-bg);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border-bottom: 1px solid #C8C8C8;
+      flex-shrink: 0;
+    }
+
+    .bj-topbar-left,
+    .bj-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .bj-btn {
+      background: linear-gradient(to bottom, #FAFAFA, #E1E1E1);
+      color: #111;
+      border: 1px solid #8E8E8E;
+      border-radius: 4px;
+      padding: 0 10px;
+      min-height: 36px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .android-frame.phone .bj-btn {
+      min-height: 40px;
+    }
+
+    .bj-btn:hover {
+      background: linear-gradient(to bottom, #FFFFFF, #EAEAEA);
+    }
+
+    .bj-btn:active {
+      background: #D6D6D6;
+    }
+
+    .bj-btn-primary {
+      background: linear-gradient(to bottom, #F7DDB1, #EFCC95);
+      border-color: #4A3B22;
+    }
+
+    .bj-btn-primary:hover {
+      background: linear-gradient(to bottom, #FCE7C5, #F3D5A4);
+    }
+
+    .bj-project-btn {
+      max-width: 145px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* VM Activity Bar */
+    .vm-widget {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #DCDCDC;
+      border: 1px solid var(--bj-vm-border);
+      border-radius: 4px;
+      padding: 3px 6px;
+      min-height: 36px;
+    }
+
+    .vm-bar-track {
+      width: 44px;
+      height: 12px;
+      border: 1px solid var(--bj-vm-border);
+      border-radius: 4px;
+      background: #F4F4F4;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .vm-bar-fill {
+      height: 100%;
+      width: 35%;
+      background: var(--bj-vm-navy);
+      border-radius: 3px;
+      opacity: 0.25;
+      transition: opacity 0.2s;
+    }
+
+    .vm-widget.busy .vm-bar-fill {
+      opacity: 1;
+      animation: vmPulse 0.9s infinite ease-in-out;
+    }
+
+    @keyframes vmPulse {
+      0% { transform: translateX(-10%); width: 35%; }
+      50% { transform: translateX(110%); width: 55%; }
+      100% { transform: translateX(-10%); width: 35%; }
+    }
+
+    .vm-reset-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      min-width: 30px;
+      min-height: 30px;
+      cursor: pointer;
+      color: var(--bj-reset-arrow);
+      font-weight: 900;
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+
+    .vm-reset-btn:hover {
+      background: #CFCFCF;
+      color: #444;
+    }
+
+    /* Main Workspace Layout */
+    .bj-workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      padding: 6px;
+      gap: 6px;
+    }
+
+    /* Tablet Left Rail */
+    .tablet-rail {
+      display: none;
+      width: 126px;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .android-frame.tablet .tablet-rail {
+      display: flex;
+    }
+
+    .android-frame.tablet .phone-only {
+      display: none !important;
+    }
+
+    .android-frame.phone .tablet-only {
+      display: none !important;
+    }
+
+    .tablet-rail .bj-btn {
+      width: 100%;
+      justify-content: flex-start;
+      min-height: 40px;
+      font-size: 12px;
+    }
+
+    .rail-section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #666;
+      text-transform: uppercase;
+      margin-top: 6px;
+      padding-left: 2px;
+    }
+
+    /* Central + Right Split */
+    .bj-main-column {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      gap: 6px;
+    }
+
+    .tablet-split {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      gap: 6px;
+    }
+
+    /* Pane Frame */
+    .bj-pane {
+      border: 1px solid var(--bj-pane-border);
+      border-radius: var(--bj-pane-radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bj-class-diagram-bg);
+    }
+
+    /* Diagram Pane */
+    .diagram-pane {
+      flex: 1;
+      position: relative;
+      background: var(--bj-class-diagram-bg);
+    }
+
+    .diagram-scroll {
+      flex: 1;
+      overflow: auto;
+      position: relative;
+      touch-action: pan-x pan-y;
+    }
+
+    .diagram-canvas {
+      position: relative;
+      width: 640px;
+      height: 460px;
+      min-width: 100%;
+      min-height: 100%;
+    }
+
+    .diagram-arrows {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* BlueJ Class & File Cards */
+    .bj-card {
+      position: absolute;
+      width: 132px;
+      min-height: 76px;
+      border: 1px solid #000000;
+      border-radius: var(--bj-pane-radius);
+      background: var(--bj-class-card);
+      box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
+      text-align: center;
+      color: #000000;
+    }
+
+    .bj-card:hover {
+      background: var(--bj-class-card-hover);
+    }
+
+    .bj-card.selected {
+      border-width: 3px;
+    }
+
+    .bj-card.test-card {
+      background: var(--bj-test-card);
+    }
+
+    .bj-card.package-card {
+      background: var(--bj-package-card);
+    }
+
+    .bj-card.text-card {
+      background: var(--bj-text-card);
+      min-height: 60px;
+      width: 118px;
+    }
+
+    .bj-card-header {
+      padding: 5px 6px 4px;
+      border-bottom: 1px solid #000000;
+      font-weight: 700;
+      font-size: 13px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .bj-card-stereotype {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: #2A2A2A;
+    }
+
+    .bj-card-body {
+      flex: 1;
+      padding: 5px 6px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 2px;
+      position: relative;
+    }
+
+    .bj-card.uncompiled .bj-card-body {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 6px,
+        rgba(158, 139, 116, 0.55) 6px,
+        rgba(158, 139, 116, 0.55) 11px
+      );
+    }
+
+    .bj-card.compile-error .bj-card-body {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 6px,
+        rgba(170, 80, 60, 0.65) 6px,
+        rgba(170, 80, 60, 0.65) 11px
+      );
+    }
+
+    .bj-card-badge {
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+    }
+
+    .bj-card.compile-error .bj-card-badge {
+      color: #7D1B0E;
+      border-color: #AA503C;
+    }
+
+    /* Empty Project Overlay */
+    .diagram-empty-msg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #666666;
+      gap: 10px;
+      background: var(--bj-class-diagram-bg);
+    }
+
+    .diagram-empty-msg h3 {
+      margin: 0;
+      font-size: 16px;
+      color: #444;
+    }
+
+    .diagram-empty-msg p {
+      margin: 0;
+      font-size: 13px;
+      max-width: 280px;
+    }
+
+    /* Object Bench */
+    .object-bench-pane {
+      background: var(--bj-object-bench-bg);
+      border: 1px solid var(--bj-pane-border);
+      border-radius: var(--bj-pane-radius);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .bench-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+      border-bottom: 1px solid #D3D0C8;
+      font-size: 12px;
+      font-weight: 700;
+      color: #444;
+    }
+
+    .bench-toggle-btn {
+      background: transparent;
+      border: 1px solid #B6B2A8;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 28px;
+    }
+
+    .bench-items {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      min-height: 74px;
+    }
+
+    .bench-items.collapsed {
+      display: none;
+    }
+
+    .bench-empty {
+      font-size: 12px;
+      color: #6B6963;
+      font-style: italic;
+    }
+
+    .object-pill {
+      background: var(--bj-object-card);
+      color: #FFFFFF;
+      border: 1.5px solid #000000;
+      border-radius: 10px;
+      box-shadow: 2px 3px 5px rgba(0, 0, 0, 0.35);
+      min-width: 104px;
+      min-height: 54px;
+      padding: 6px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.25;
+      flex-shrink: 0;
+    }
+
+    .object-pill:hover {
+      background: var(--bj-object-card-hover);
+    }
+
+    /* Right / Tabbed Editor & Terminal Pane */
+    .side-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+
+    .android-frame.tablet .side-pane {
+      flex: 0 0 420px;
+    }
+
+    .pane-tabs {
+      display: flex;
+      align-items: center;
+      background: #DCDCDC;
+      border-bottom: 1px solid #B0B0B0;
+      padding: 4px 6px 0;
+      gap: 4px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .pane-tab {
+      background: #CECECE;
+      border: 1px solid #9A9A9A;
+      border-bottom: none;
+      border-radius: 5px 5px 0 0;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #333;
+      min-height: 32px;
+      white-space: nowrap;
+    }
+
+    .pane-tab.active {
+      background: #FFFFFF;
+      color: #000000;
+      border-color: var(--bj-pane-border);
+    }
+
+    /* Scope-Coloured Java Editor */
+    .editor-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bj-editor-bg);
+    }
+
+    .editor-error-bar {
+      background: #FDECEA;
+      border-bottom: 1px solid #AA503C;
+      color: #7A180B;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .editor-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 8px;
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      background: var(--bj-editor-bg);
+    }
+
+    .scope-box {
+      border-radius: 4px;
+      padding: 6px 8px;
+      margin: 2px 0;
+      border: 1px solid transparent;
+    }
+
+    .scope-class {
+      background: var(--bj-scope-class);
+      border-color: var(--bj-scope-class-border);
+    }
+
+    .scope-method {
+      background: var(--bj-scope-method);
+      border-color: var(--bj-scope-method-border);
+    }
+
+    .scope-selection {
+      background: var(--bj-scope-selection);
+      border-color: var(--bj-scope-selection-border);
+    }
+
+    .scope-loop {
+      background: var(--bj-scope-loop);
+      border-color: var(--bj-scope-loop-border);
+    }
+
+    .code-line {
+      display: flex;
+      gap: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      white-space: pre;
+    }
+
+    .code-line.error-line {
+      background: rgba(255, 51, 0, 0.14);
+      outline: 1px solid var(--bj-tok-invalid);
+    }
+
+    .line-num {
+      color: #7A7A7A;
+      min-width: 24px;
+      text-align: right;
+      user-select: none;
+    }
+
+    .tok-kw1 { color: var(--bj-tok-kw1); font-weight: 700; }
+    .tok-kw2 { color: var(--bj-tok-kw2); font-weight: 700; }
+    .tok-kw3 { color: var(--bj-tok-kw3); font-weight: 700; }
+    .tok-str { color: var(--bj-tok-str); }
+    .tok-jdoc { color: var(--bj-tok-javadoc); }
+    .tok-cmt { color: var(--bj-tok-comment); }
+    .tok-err { color: var(--bj-tok-invalid); text-decoration: wavy underline var(--bj-tok-invalid); }
+
+    /* Mobile Java Quick-Symbol Bar */
+    .symbol-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 6px;
+      background: #E5E5E5;
+      border-top: 1px solid #C0C0C0;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .sym-btn {
+      background: #FFFFFF;
+      border: 1px solid #999;
+      border-radius: 4px;
+      min-width: 38px;
+      min-height: 36px;
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #111;
+      flex-shrink: 0;
+    }
+
+    /* Terminal */
+    .terminal-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bj-terminal-bg);
+    }
+
+    .terminal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      background: #ECECEC;
+      border-bottom: 1px solid #C5C5C5;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .stop-octagon-btn {
+      background: var(--bj-stop-darkred);
+      color: #FFFFFF;
+      border: 1px solid #000000;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 32px;
+    }
+
+    .terminal-log {
+      flex: 1;
+      overflow: auto;
+      padding: 10px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      background: var(--bj-terminal-bg);
+    }
+
+    .term-out { color: var(--bj-term-out); }
+    .term-in { color: var(--bj-term-in); }
+    .term-record { color: var(--bj-term-record); }
+    .term-err { color: var(--bj-term-err); }
+    .term-link {
+      color: var(--bj-term-link);
+      text-decoration: underline;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      text-align: left;
+    }
+
+    .terminal-input-row {
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      background: #EFEFEF;
+      border-top: 1px solid #C5C5C5;
+      flex-shrink: 0;
+    }
+
+    .terminal-input {
+      flex: 1;
+      min-height: 38px;
+      padding: 6px 8px;
+      border: 1px solid #999;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 13px;
+      background: #FFFFFF;
+    }
+
+    /* Projects View */
+    .projects-wrap {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      background: var(--bj-class-diagram-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .project-item {
+      background: #FFFFFF;
+      border: 1px solid var(--bj-pane-border);
+      border-radius: var(--bj-pane-radius);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .project-item.active-proj {
+      border: 2px solid #000000;
+      background: #FFF9EE;
+    }
+
+    /* Phone Bottom Navigation */
+    .phone-bottom-nav {
+      height: 58px;
+      background: var(--bj-window-bg);
+      border-top: 1px solid #B5B5B5;
+      display: flex;
+      align-items: stretch;
+      flex-shrink: 0;
+    }
+
+    .nav-tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #444444;
+      min-height: 48px;
+      border-top: 3px solid transparent;
+    }
+
+    .nav-tab.active {
+      background: #F4EFE4;
+      color: #000000;
+      border-top-color: #000000;
+      font-weight: 700;
+    }
+
+    /* Tablet Status Bar */
+    .tablet-statusbar {
+      background: var(--bj-window-bg);
+      border-top: 1px solid #C2C2C2;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #333;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    /* Modal / Bottom Sheet Overlay */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 40;
+      padding: 12px;
+    }
+
+    .android-frame.tablet .sheet-backdrop {
+      align-items: center;
+    }
+
+    .sheet-backdrop.open {
+      display: flex;
+    }
+
+    .sheet-dialog {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bj-window-bg);
+      border: 1.5px solid #000000;
+      border-radius: 10px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sheet-header {
+      background: #D7D7D7;
+      border-bottom: 1px solid #999;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .sheet-body {
+      padding: 12px;
+      background: var(--bj-class-diagram-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 62vh;
+      overflow: auto;
+    }
+
+    .sheet-action {
+      width: 100%;
+      min-height: 44px;
+      justify-content: flex-start;
+      text-align: left;
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    .sheet-action.inbuilt {
+      color: #8B0000;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #222;
+    }
+
+    .field-input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 10px;
+      border: 1px solid #808080;
+      border-radius: 5px;
+      font-size: 14px;
+      background: #FFFFFF;
+    }
+
+    .field-error {
+      color: #8B0000;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Prototype Review Toolbar -->
+  <header class="proto-toolbar" aria-label="Prototype review controls">
+    <div class="proto-title">
+      <span class="proto-badge">PROTOTYPE</span>
+      <span>BlueJ for Android — Mobile &amp; Tablet UI Preview</span>
+    </div>
+    <div class="proto-controls">
+      <div class="proto-group" role="group" aria-label="Viewport size">
+        <span class="proto-label">Viewport:</span>
+        <button type="button" class="proto-btn active" data-viewport="phone">Mobile Phone (390×844)</button>
+        <button type="button" class="proto-btn" data-viewport="tablet">Android Tablet (1024×680)</button>
+      </div>
+      <div class="proto-group" role="group" aria-label="UI state">
+        <span class="proto-label">State:</span>
+        <button type="button" class="proto-btn active" data-state="normal">Normal</button>
+        <button type="button" class="proto-btn" data-state="empty">Empty Project</button>
+        <button type="button" class="proto-btn" data-state="compiling">Compiling</button>
+        <button type="button" class="proto-btn" data-state="compile_error">Compile Error</button>
+        <button type="button" class="proto-btn" data-state="runtime_error">Runtime Error</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Android Device Frame -->
+  <main class="device-stage">
+    <section id="androidFrame" class="android-frame phone" aria-label="BlueJ Android application preview">
+      <div class="android-statusbar">
+        <span>12:45</span>
+        <span>BlueJ Mobile • Java 17 (ECJ + D8)</span>
+        <span>100%</span>
+      </div>
+
+      <div class="bj-app">
+        <!-- Top App Bar -->
+        <div class="bj-topbar">
+          <div class="bj-topbar-left">
+            <button type="button" id="btnProjectMenu" class="bj-btn bj-project-btn" aria-label="Open Projects">
+              📁 <span id="activeProjectName">bank-demo</span>
+            </button>
+            <button type="button" id="btnTopNewClass" class="bj-btn phone-only" aria-label="New Class">+ Class</button>
+            <button type="button" id="btnTopCompile" class="bj-btn bj-btn-primary phone-only" aria-label="Compile project">Compile</button>
+          </div>
+          <div class="bj-topbar-right">
+            <div id="vmWidget" class="vm-widget" aria-label="Virtual machine status">
+              <div class="vm-bar-track" title="VM Activity">
+                <div class="vm-bar-fill"></div>
+              </div>
+              <button type="button" id="btnResetVm" class="vm-reset-btn" aria-label="Reset Virtual Machine" title="Reset VM">↻</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Workspace Body -->
+        <div class="bj-workspace">
+          <!-- Tablet Left Tool Rail (mirrors desktop BlueJ left panel) -->
+          <aside class="tablet-rail" aria-label="BlueJ tools">
+            <button type="button" id="btnRailNewClass" class="bj-btn">New Class...</button>
+            <button type="button" id="btnRailCompile" class="bj-btn bj-btn-primary">Compile</button>
+            <button type="button" id="btnRailReset" class="bj-btn">Reset VM</button>
+            <span class="rail-section-title">Views</span>
+            <button type="button" class="bj-btn" data-tablet-side="editor">Editor</button>
+            <button type="button" class="bj-btn" data-tablet-side="terminal">Terminal</button>
+            <button type="button" class="bj-btn" data-tablet-side="projects">Projects</button>
+          </aside>
+
+          <!-- Main Column -->
+          <div class="bj-main-column">
+            <div class="tablet-split">
+              <!-- Diagram Pane -->
+              <section id="diagramPane" class="bj-pane diagram-pane" aria-label="Class diagram">
+                <div class="diagram-scroll">
+                  <div id="diagramCanvas" class="diagram-canvas">
+                    <svg class="diagram-arrows" viewBox="0 0 640 460" aria-hidden="true">
+                      <defs>
+                        <marker id="inheritArrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+                          <path d="M 1 1 L 11 6 L 1 11 z" fill="#F9F7F2" stroke="#000000" stroke-width="1.3" />
+                        </marker>
+                        <marker id="usesArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+                          <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#333333" stroke-width="1.3" />
+                        </marker>
+                      </defs>
+                      <!-- SavingsAccount -> BankAccount (extends) -->
+                      <line x1="150" y1="224" x2="245" y2="142" stroke="#000000" stroke-width="1.6" marker-end="url(#inheritArrow)" />
+                      <!-- CheckingAccount -> BankAccount (extends) -->
+                      <line x1="390" y1="224" x2="315" y2="142" stroke="#000000" stroke-width="1.6" marker-end="url(#inheritArrow)" />
+                      <!-- Main -> BankAccount (uses) -->
+                      <line x1="154" y1="96" x2="224" y2="96" stroke="#333333" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#usesArrow)" />
+                    </svg>
+                    <div id="cardsLayer"></div>
+                  </div>
+                  <div id="diagramEmptyOverlay" class="diagram-empty-msg hidden">
+                    <h3>No classes in this project</h3>
+                    <p>Tap <strong>+ Class</strong> (or <strong>New Class...</strong>) to create your first Java class, or import an existing BlueJ project.</p>
+                    <button type="button" id="btnEmptyNewClass" class="bj-btn bj-btn-primary">+ Create First Class</button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Side Pane (Phone switches full-screen; Tablet docks beside Diagram) -->
+              <section id="sidePane" class="bj-pane side-pane hidden" aria-label="Editor, Terminal, and Projects">
+                <!-- Editor View -->
+                <div id="viewEditor" class="editor-wrap hidden">
+                  <div class="pane-tabs" id="editorTabs"></div>
+                  <div id="editorErrorBar" class="editor-error-bar hidden">
+                    <span>⚠ Line 14: ';' expected (BankAccount.java)</span>
+                    <button type="button" id="btnFixError" class="bj-btn" style="min-height: 28px; font-size: 11px;">Fix &amp; Recompile</button>
+                  </div>
+                  <div id="editorCode" class="editor-scroll" tabindex="0" aria-label="Java source code editor"></div>
+                  <div class="symbol-bar phone-only" aria-label="Java quick symbol bar">
+                    <button type="button" class="sym-btn">{ }</button>
+                    <button type="button" class="sym-btn">( )</button>
+                    <button type="button" class="sym-btn">;</button>
+                    <button type="button" class="sym-btn">.</button>
+                    <button type="button" class="sym-btn">"</button>
+                    <button type="button" class="sym-btn">=</button>
+                    <button type="button" class="sym-btn">Tab</button>
+                    <button type="button" class="sym-btn">Undo</button>
+                  </div>
+                </div>
+
+                <!-- Terminal View -->
+                <div id="viewTerminal" class="terminal-wrap hidden">
+                  <div class="terminal-toolbar">
+                    <strong style="font-size: 12px;">BlueJ Terminal Window</strong>
+                    <div style="display: flex; gap: 6px;">
+                      <button type="button" id="btnClearTerminal" class="bj-btn" style="min-height: 32px; font-size: 11px;">Clear</button>
+                      <button type="button" id="btnStopVm" class="stop-octagon-btn" aria-label="Stop running code">STOP</button>
+                    </div>
+                  </div>
+                  <div id="terminalLog" class="terminal-log" aria-live="polite"></div>
+                  <form id="terminalForm" class="terminal-input-row">
+                    <input type="text" id="terminalInput" class="terminal-input" placeholder="Send stdin line to running program..." aria-label="Terminal standard input" />
+                    <button type="submit" class="bj-btn">Send</button>
+                  </form>
+                </div>
+
+                <!-- Projects View -->
+                <div id="viewProjects" class="projects-wrap hidden">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <strong style="font-size: 15px;">BlueJ Projects (package.bluej)</strong>
+                    <button type="button" id="btnImportProject" class="bj-btn bj-btn-primary">Import .zip (SAF)</button>
+                  </div>
+                  <div class="project-item active-proj">
+                    <div>
+                      <strong>bank-demo</strong>
+                      <div style="font-size: 12px; color: #555;">4 classes • package.bluej • Java 17</div>
+                    </div>
+                    <button type="button" class="bj-btn" data-open-project="bank-demo">Opened</button>
+                  </div>
+                  <div class="project-item">
+                    <div>
+                      <strong>hello-world</strong>
+                      <div style="font-size: 12px; color: #555;">1 class • package.bluej • Java 17</div>
+                    </div>
+                    <button type="button" class="bj-btn" data-open-project="hello-world">Open</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Object Bench -->
+            <section id="objectBenchPane" class="object-bench-pane" aria-label="Object bench">
+              <div class="bench-header">
+                <span>Object Bench (<span id="benchCount">2</span>)</span>
+                <button type="button" id="btnToggleBench" class="bench-toggle-btn phone-only" aria-expanded="true">Collapse</button>
+              </div>
+              <div id="benchItems" class="bench-items"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Tablet Status Bar -->
+        <div class="tablet-statusbar tablet-only">
+          <span id="tabletStatusText">Compiling done — no syntax errors</span>
+          <span>Tap a class to instantiate or open • Tap an object to call methods</span>
+        </div>
+
+        <!-- Phone Bottom Navigation -->
+        <nav class="phone-bottom-nav phone-only" aria-label="Primary navigation">
+          <button type="button" class="nav-tab active" data-phone-tab="diagram">Diagram</button>
+          <button type="button" class="nav-tab" data-phone-tab="editor">Editor</button>
+          <button type="button" class="nav-tab" data-phone-tab="terminal">Terminal</button>
+          <button type="button" class="nav-tab" data-phone-tab="projects">Projects</button>
+        </nav>
+
+        <!-- Interactive Sheet / Dialog -->
+        <div id="sheetBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+          <div class="sheet-dialog">
+            <div class="sheet-header">
+              <span id="sheetTitle">Dialog</span>
+              <button type="button" id="btnCloseSheet" class="bj-btn" style="min-height: 30px; padding: 0 8px;" aria-label="Close dialog">✕</button>
+            </div>
+            <div id="sheetBody" class="sheet-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        viewport: 'phone',
+        uiState: 'normal',
+        phoneTab: 'diagram',
+        tabletSide: 'editor',
+        benchCollapsed: false,
+        selectedCardId: 'BankAccount',
+        activeEditorClass: 'BankAccount',
+        classes: [
+          { id: 'Main', name: 'Main', kind: 'class', x: 22, y: 58, compiled: true, error: false, hasMain: true },
+          { id: 'BankAccount', name: 'BankAccount', kind: 'class', x: 226, y: 58, compiled: true, error: false, hasMain: false },
+          { id: 'SavingsAccount', name: 'SavingsAccount', kind: 'class', x: 96, y: 224, compiled: true, error: false, hasMain: false },
+          { id: 'CheckingAccount', name: 'CheckingAccount', kind: 'class', x: 344, y: 224, compiled: true, error: false, hasMain: false },
+          { id: 'UnitTests', name: 'BankTest', kind: 'test', x: 492, y: 58, compiled: false, error: false, hasMain: false },
+          { id: 'Readme', name: 'README.TXT', kind: 'text', x: 22, y: 228, compiled: true, error: false, hasMain: false }
+        ],
+        benchObjects: [
+          { id: 'acct1', className: 'BankAccount', balance: 250.0 },
+          { id: 'sav1', className: 'SavingsAccount', balance: 1200.0 }
+        ],
+        terminalLines: [
+          { cls: 'term-record', text: 'BankAccount acct1 = new BankAccount(250.0);' },
+          { cls: 'term-out', text: 'Account created with initial balance: $250.00' },
+          { cls: 'term-record', text: 'acct1.deposit(50.0);' },
+          { cls: 'term-out', text: 'New balance: $300.00' }
+        ]
+      };
+
+      const frameEl = document.getElementById('androidFrame');
+      const diagramPane = document.getElementById('diagramPane');
+      const diagramCanvas = document.getElementById('diagramCanvas');
+      const diagramEmptyOverlay = document.getElementById('diagramEmptyOverlay');
+      const cardsLayer = document.getElementById('cardsLayer');
+      const sidePane = document.getElementById('sidePane');
+      const viewEditor = document.getElementById('viewEditor');
+      const viewTerminal = document.getElementById('viewTerminal');
+      const viewProjects = document.getElementById('viewProjects');
+      const editorTabs = document.getElementById('editorTabs');
+      const editorCode = document.getElementById('editorCode');
+      const editorErrorBar = document.getElementById('editorErrorBar');
+      const objectBenchPane = document.getElementById('objectBenchPane');
+      const benchItems = document.getElementById('benchItems');
+      const benchCount = document.getElementById('benchCount');
+      const btnToggleBench = document.getElementById('btnToggleBench');
+      const terminalLog = document.getElementById('terminalLog');
+      const vmWidget = document.getElementById('vmWidget');
+      const tabletStatusText = document.getElementById('tabletStatusText');
+      const sheetBackdrop = document.getElementById('sheetBackdrop');
+      const sheetTitle = document.getElementById('sheetTitle');
+      const sheetBody = document.getElementById('sheetBody');
+
+      function renderLayout() {
+        frameEl.classList.toggle('phone', state.viewport === 'phone');
+        frameEl.classList.toggle('tablet', state.viewport === 'tablet');
+
+        if (state.viewport === 'phone') {
+          const onDiagram = state.phoneTab === 'diagram';
+          diagramPane.classList.toggle('hidden', !onDiagram);
+          objectBenchPane.classList.toggle('hidden', !onDiagram);
+          sidePane.classList.toggle('hidden', onDiagram);
+          viewEditor.classList.toggle('hidden', state.phoneTab !== 'editor');
+          viewTerminal.classList.toggle('hidden', state.phoneTab !== 'terminal');
+          viewProjects.classList.toggle('hidden', state.phoneTab !== 'projects');
+        } else {
+          diagramPane.classList.remove('hidden');
+          objectBenchPane.classList.remove('hidden');
+          sidePane.classList.remove('hidden');
+          viewEditor.classList.toggle('hidden', state.tabletSide !== 'editor');
+          viewTerminal.classList.toggle('hidden', state.tabletSide !== 'terminal');
+          viewProjects.classList.toggle('hidden', state.tabletSide !== 'projects');
+        }
+
+        document.querySelectorAll('[data-phone-tab]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.phoneTab === state.phoneTab);
+        });
+
+        benchItems.classList.toggle('collapsed', state.viewport === 'phone' && state.benchCollapsed);
+        btnToggleBench.textContent = state.benchCollapsed ? 'Expand' : 'Collapse';
+        btnToggleBench.setAttribute('aria-expanded', String(!state.benchCollapsed));
+
+        vmWidget.classList.toggle('busy', state.uiState === 'compiling');
+        updateStatusText();
+      }
+
+      function updateStatusText() {
+        if (state.uiState === 'empty') {
+          tabletStatusText.textContent = 'Empty project — tap New Class to begin';
+        } else if (state.uiState === 'compiling') {
+          tabletStatusText.textContent = 'Compiling with ECJ & D8...';
+        } else if (state.uiState === 'compile_error') {
+          tabletStatusText.textContent = "Compile error in BankAccount.java (line 14: ';' expected)";
+        } else if (state.uiState === 'runtime_error') {
+          tabletStatusText.textContent = 'Runtime exception in :runner VM — see Terminal';
+        } else {
+          tabletStatusText.textContent = 'Compiling done — no syntax errors';
+        }
+      }
+
+      function renderDiagram() {
+        const isEmpty = state.uiState === 'empty';
+        diagramCanvas.classList.toggle('hidden', isEmpty);
+        diagramEmptyOverlay.classList.toggle('hidden', !isEmpty);
+        if (isEmpty) return;
+
+        cardsLayer.innerHTML = '';
+        state.classes.forEach((cls) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'bj-card';
+          if (cls.kind === 'test') btn.classList.add('test-card');
+          if (cls.kind === 'text') btn.classList.add('text-card');
+          if (cls.id === state.selectedCardId) btn.classList.add('selected');
+
+          const hasError = state.uiState === 'compile_error' && cls.id === 'BankAccount';
+          const isUncompiled = !cls.compiled || state.uiState === 'compiling';
+          if (hasError) btn.classList.add('compile-error');
+          else if (isUncompiled) btn.classList.add('uncompiled');
+
+          btn.style.left = cls.x + 'px';
+          btn.style.top = cls.y + 'px';
+          btn.setAttribute('aria-label', cls.name + ' ' + cls.kind);
+
+          const stereo = cls.kind === 'test' ? '«unit test»' : cls.kind === 'interface' ? '«interface»' : '';
+          const badge = hasError
+            ? '<span class="bj-card-badge">1 error</span>'
+            : isUncompiled && cls.kind !== 'text'
+            ? '<span class="bj-card-badge">uncompiled</span>'
+            : cls.hasMain
+            ? '<span class="bj-card-badge">main()</span>'
+            : '';
+
+          btn.innerHTML =
+            '<div class="bj-card-header">' +
+            (stereo ? '<span class="bj-card-stereotype">' + stereo + '</span>' : '') +
+            cls.name +
+            '</div>' +
+            '<div class="bj-card-body">' +
+            badge +
+            '</div>';
+
+          btn.addEventListener('click', () => {
+            state.selectedCardId = cls.id;
+            renderDiagram();
+            openClassSheet(cls);
+          });
+          cardsLayer.appendChild(btn);
+        });
+      }
+
+      function renderBench() {
+        const objs = state.uiState === 'empty' ? [] : state.benchObjects;
+        benchCount.textContent = String(objs.length);
+        benchItems.innerHTML = '';
+        if (objs.length === 0) {
+          const empty = document.createElement('span');
+          empty.className = 'bench-empty';
+          empty.textContent = 'No objects on bench — tap a class card to call new ClassName(...)';
+          benchItems.appendChild(empty);
+          return;
+        }
+        objs.forEach((obj) => {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = 'object-pill';
+          pill.innerHTML = '<span>' + obj.id + ':</span><span>' + obj.className + '</span>';
+          pill.setAttribute('aria-label', 'Object ' + obj.id + ' of type ' + obj.className);
+          pill.addEventListener('click', () => openObjectSheet(obj));
+          benchItems.appendChild(pill);
+        });
+      }
+
+      function renderEditor() {
+        const editable = state.classes.filter((c) => c.kind !== 'text');
+        editorTabs.innerHTML = '';
+        editable.slice(0, 4).forEach((cls) => {
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.className = 'pane-tab' + (cls.id === state.activeEditorClass ? ' active' : '');
+          tab.textContent = cls.name + '.java';
+          tab.addEventListener('click', () => {
+            state.activeEditorClass = cls.id;
+            renderEditor();
+          });
+          editorTabs.appendChild(tab);
+        });
+
+        const showErr = state.uiState === 'compile_error';
+        editorErrorBar.classList.toggle('hidden', !showErr);
+
+        const activeName = state.activeEditorClass || 'BankAccount';
+        const line14Err = showErr
+          ? '<span class="tok-err">        balance = balance + amount</span>  <span class="tok-cmt">// missing ;</span>'
+          : '        <span class="tok-kw1">this</span>.balance += amount;';
+
+        editorCode.innerHTML =
+          '<div class="scope-box scope-class">' +
+            '<div class="code-line"><span class="line-num">1</span><span><span class="tok-jdoc">/** Mobile BlueJ Demo Class */</span></span></div>' +
+            '<div class="code-line"><span class="line-num">2</span><span><span class="tok-kw1">public class</span> ' + activeName + ' {</span></div>' +
+            '<div class="code-line"><span class="line-num">3</span><span>    <span class="tok-kw1">private</span> <span class="tok-kw2">double</span> balance;</span></div>' +
+            '<div class="scope-box scope-method">' +
+              '<div class="code-line"><span class="line-num">11</span><span>    <span class="tok-kw1">public void</span> deposit(<span class="tok-kw2">double</span> amount) {</span></div>' +
+              '<div class="scope-box scope-selection">' +
+                '<div class="code-line"><span class="line-num">12</span><span>        <span class="tok-kw1">if</span> (amount &lt;= 0) {</span></div>' +
+                '<div class="code-line"><span class="line-num">13</span><span>            <span class="tok-kw1">throw new</span> IllegalArgumentException(<span class="tok-str">"Positive only"</span>);</span></div>' +
+                '<div class="code-line"><span class="line-num">14</span><span>        }</span></div>' +
+              '</div>' +
+              '<div class="code-line' + (showErr ? ' error-line' : '') + '"><span class="line-num">15</span><span>' + line14Err + '</span></div>' +
+              '<div class="code-line"><span class="line-num">16</span><span>    }</span></div>' +
+            '</div>' +
+            '<div class="scope-box scope-method">' +
+              '<div class="code-line"><span class="line-num">18</span><span>    <span class="tok-kw1">public</span> <span class="tok-kw2">double</span> getBalance() {</span></div>' +
+              '<div class="code-line"><span class="line-num">19</span><span>        <span class="tok-kw1">return</span> balance;</span></div>' +
+              '<div class="code-line"><span class="line-num">20</span><span>    }</span></div>' +
+            '</div>' +
+            '<div class="code-line"><span class="line-num">21</span><span>}</span></div>' +
+          '</div>';
+      }
+
+      function renderTerminal() {
+        terminalLog.innerHTML = '';
+        const lines = [...state.terminalLines];
+        if (state.uiState === 'runtime_error') {
+          lines.push({ cls: 'term-err', text: 'java.lang.IllegalArgumentException: Positive only' });
+          lines.push({ cls: 'term-link', text: '    at BankAccount.deposit(BankAccount.java:13)', linkLine: 13 });
+        }
+        lines.forEach((entry) => {
+          if (entry.cls === 'term-link') {
+            const linkBtn = document.createElement('button');
+            linkBtn.type = 'button';
+            linkBtn.className = 'term-link';
+            linkBtn.textContent = entry.text;
+            linkBtn.addEventListener('click', () => {
+              state.activeEditorClass = 'BankAccount';
+              if (state.viewport === 'phone') state.phoneTab = 'editor';
+              else state.tabletSide = 'editor';
+              renderAll();
+            });
+            const row = document.createElement('div');
+            row.appendChild(linkBtn);
+            terminalLog.appendChild(row);
+          } else {
+            const div = document.createElement('div');
+            div.className = entry.cls;
+            div.textContent = entry.text;
+            terminalLog.appendChild(div);
+          }
+        });
+        terminalLog.scrollTop = terminalLog.scrollHeight;
+      }
+
+      function openSheet(title, buildFn) {
+        sheetTitle.textContent = title;
+        sheetBody.innerHTML = '';
+        buildFn(sheetBody);
+        sheetBackdrop.classList.add('open');
+      }
+
+      function closeSheet() {
+        sheetBackdrop.classList.remove('open');
+      }
+
+      function openClassSheet(cls) {
+        openSheet(cls.name + ' — Actions', (body) => {
+          if (cls.kind !== 'text') {
+            const ctorBtn = document.createElement('button');
+            ctorBtn.type = 'button';
+            ctorBtn.className = 'bj-btn bj-btn-primary sheet-action';
+            ctorBtn.textContent = 'new ' + cls.name + '(double initialBalance)';
+            ctorBtn.addEventListener('click', () => openConstructorDialog(cls));
+            body.appendChild(ctorBtn);
+          }
+          if (cls.hasMain) {
+            const mainBtn = document.createElement('button');
+            mainBtn.type = 'button';
+            mainBtn.className = 'bj-btn sheet-action';
+            mainBtn.textContent = 'void main(String[] args)';
+            mainBtn.addEventListener('click', () => {
+              state.terminalLines.push({ cls: 'term-record', text: cls.name + '.main(new String[]{});' });
+              state.terminalLines.push({ cls: 'term-out', text: 'Demo complete. Balance: $250.00' });
+              closeSheet();
+              if (state.viewport === 'phone') state.phoneTab = 'terminal';
+              else state.tabletSide = 'terminal';
+              renderAll();
+            });
+            body.appendChild(mainBtn);
+          }
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'bj-btn sheet-action inbuilt';
+          editBtn.textContent = 'Open Editor';
+          editBtn.addEventListener('click', () => {
+            state.activeEditorClass = cls.id;
+            closeSheet();
+            if (state.viewport === 'phone') state.phoneTab = 'editor';
+            else state.tabletSide = 'editor';
+            renderAll();
+          });
+          body.appendChild(editBtn);
+
+          const compileBtn = document.createElement('button');
+          compileBtn.type = 'button';
+          compileBtn.className = 'bj-btn sheet-action inbuilt';
+          compileBtn.textContent = 'Compile';
+          compileBtn.addEventListener('click', () => {
+            cls.compiled = true;
+            state.uiState = 'normal';
+            closeSheet();
+            renderAll();
+          });
+          body.appendChild(compileBtn);
+        });
+      }
+
+      function openConstructorDialog(cls) {
+        openSheet('new ' + cls.name + '(...)', (body) => {
+          body.innerHTML =
+            '<label class="field-label" for="ctorInstanceName">Instance name on Object Bench</label>' +
+            '<input id="ctorInstanceName" class="field-input" value="' + cls.name.toLowerCase().slice(0, 4) + (state.benchObjects.length + 1) + '" />' +
+            '<label class="field-label" for="ctorBalance">double initialBalance</label>' +
+            '<input id="ctorBalance" class="field-input" type="number" step="0.01" value="100.0" />' +
+            '<div id="ctorErr" class="field-error">Enter a valid non-negative number and identifier.</div>' +
+            '<button type="button" id="btnCtorOk" class="bj-btn bj-btn-primary">Create Object</button>';
+
+          body.querySelector('#btnCtorOk').addEventListener('click', () => {
+            const nameVal = body.querySelector('#ctorInstanceName').value.trim();
+            const balVal = parseFloat(body.querySelector('#ctorBalance').value);
+            const errEl = body.querySelector('#ctorErr');
+            if (!/^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(nameVal) || Number.isNaN(balVal) || balVal < 0) {
+              errEl.classList.add('visible');
+              return;
+            }
+            state.benchObjects.push({ id: nameVal, className: cls.name, balance: balVal });
+            state.terminalLines.push({
+              cls: 'term-record',
+              text: cls.name + ' ' + nameVal + ' = new ' + cls.name + '(' + balVal + ');'
+            });
+            state.benchCollapsed = false;
+            closeSheet();
+            renderAll();
+          });
+        });
+      }
+
+      function openObjectSheet(obj) {
+        openSheet(obj.id + ' : ' + obj.className, (body) => {
+          const depBtn = document.createElement('button');
+          depBtn.type = 'button';
+          depBtn.className = 'bj-btn bj-btn-primary sheet-action';
+          depBtn.textContent = 'void deposit(double amount)';
+          depBtn.addEventListener('click', () => {
+            obj.balance += 50;
+            state.terminalLines.push({ cls: 'term-record', text: obj.id + '.deposit(50.0);' });
+            state.terminalLines.push({ cls: 'term-out', text: 'Deposited $50.00 -> Balance: $' + obj.balance.toFixed(2) });
+            openSheet('Method Result', (resBody) => {
+              resBody.innerHTML =
+                '<div><strong>void ' + obj.id + '.deposit(50.0)</strong> completed.</div>' +
+                '<div>Updated balance: <code>$' + obj.balance.toFixed(2) + '</code></div>';
+            });
+            renderTerminal();
+          });
+          body.appendChild(depBtn);
+
+          const getBtn = document.createElement('button');
+          getBtn.type = 'button';
+          getBtn.className = 'bj-btn sheet-action';
+          getBtn.textContent = 'double getBalance()';
+          getBtn.addEventListener('click', () => {
+            state.terminalLines.push({ cls: 'term-record', text: obj.id + '.getBalance(); // -> ' + obj.balance.toFixed(2) });
+            openSheet('Method Result', (resBody) => {
+              resBody.innerHTML = '<div><strong>' + obj.id + '.getBalance()</strong> returned:</div><code>double ' + obj.balance.toFixed(2) + '</code>';
+            });
+            renderTerminal();
+          });
+          body.appendChild(getBtn);
+
+          const remBtn = document.createElement('button');
+          remBtn.type = 'button';
+          remBtn.className = 'bj-btn sheet-action inbuilt';
+          remBtn.textContent = 'Remove from Object Bench';
+          remBtn.addEventListener('click', () => {
+            state.benchObjects = state.benchObjects.filter((o) => o !== obj);
+            closeSheet();
+            renderBench();
+          });
+          body.appendChild(remBtn);
+        });
+      }
+
+      function openNewClassDialog() {
+        openSheet('Create New Class', (body) => {
+          body.innerHTML =
+            '<label class="field-label" for="newClassName">Class Name</label>' +
+            '<input id="newClassName" class="field-input" placeholder="e.g. Customer" />' +
+            '<label class="field-label" for="newClassKind">Class Type</label>' +
+            '<select id="newClassKind" class="field-input">' +
+              '<option value="class">Class</option>' +
+              '<option value="interface">Interface</option>' +
+              '<option value="test">Unit Test</option>' +
+            '</select>' +
+            '<div id="newClassErr" class="field-error">Class name must be a valid Java identifier.</div>' +
+            '<button type="button" id="btnCreateClassOk" class="bj-btn bj-btn-primary">OK</button>';
+
+          body.querySelector('#btnCreateClassOk').addEventListener('click', () => {
+            const nameVal = body.querySelector('#newClassName').value.trim();
+            const kindVal = body.querySelector('#newClassKind').value;
+            const errEl = body.querySelector('#newClassErr');
+            if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(nameVal)) {
+              errEl.classList.add('visible');
+              return;
+            }
+            if (state.uiState === 'empty') state.uiState = 'normal';
+            state.classes.push({
+              id: nameVal,
+              name: nameVal,
+              kind: kindVal,
+              x: 40 + (state.classes.length % 3) * 150,
+              y: 330,
+              compiled: false,
+              error: false,
+              hasMain: false
+            });
+            state.selectedCardId = nameVal;
+            closeSheet();
+            renderAll();
+          });
+        });
+      }
+
+      function runCompileSimulation() {
+        state.uiState = 'compiling';
+        renderAll();
+        setTimeout(() => {
+          state.classes.forEach((c) => { c.compiled = true; });
+          if (state.uiState === 'compiling') state.uiState = 'normal';
+          renderAll();
+        }, 700);
+      }
+
+      function renderAll() {
+        renderLayout();
+        renderDiagram();
+        renderBench();
+        renderEditor();
+        renderTerminal();
+      }
+
+      // Wire prototype toolbar
+      document.querySelectorAll('[data-viewport]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-viewport]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.viewport = btn.dataset.viewport;
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('[data-state]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-state]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.uiState = btn.dataset.state;
+          if (state.uiState === 'compile_error') {
+            state.activeEditorClass = 'BankAccount';
+            if (state.viewport === 'phone') state.phoneTab = 'editor';
+            else state.tabletSide = 'editor';
+          } else if (state.uiState === 'runtime_error') {
+            if (state.viewport === 'phone') state.phoneTab = 'terminal';
+            else state.tabletSide = 'terminal';
+          }
+          renderAll();
+        });
+      });
+
+      // Wire phone nav & tablet rail
+      document.querySelectorAll('[data-phone-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.phoneTab = btn.dataset.phoneTab;
+          renderAll();
+        });
+      });
+      document.querySelectorAll('[data-tablet-side]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tabletSide = btn.dataset.tabletSide;
+          renderAll();
+        });
+      });
+
+      document.getElementById('btnProjectMenu').addEventListener('click', () => {
+        if (state.viewport === 'phone') state.phoneTab = 'projects';
+        else state.tabletSide = 'projects';
+        renderAll();
+      });
+
+      document.getElementById('btnTopNewClass').addEventListener('click', openNewClassDialog);
+      document.getElementById('btnRailNewClass').addEventListener('click', openNewClassDialog);
+      document.getElementById('btnEmptyNewClass').addEventListener('click', openNewClassDialog);
+      document.getElementById('btnTopCompile').addEventListener('click', runCompileSimulation);
+      document.getElementById('btnRailCompile').addEventListener('click', runCompileSimulation);
+      document.getElementById('btnFixError').addEventListener('click', runCompileSimulation);
+
+      document.getElementById('btnResetVm').addEventListener('click', () => {
+        state.benchObjects = [];
+        state.terminalLines.push({ cls: 'term-record', text: '// Virtual Machine reset' });
+        renderAll();
+      });
+      document.getElementById('btnRailReset').addEventListener('click', () => {
+        state.benchObjects = [];
+        state.terminalLines.push({ cls: 'term-record', text: '// Virtual Machine reset' });
+        renderAll();
+      });
+
+      btnToggleBench.addEventListener('click', () => {
+        state.benchCollapsed = !state.benchCollapsed;
+        renderLayout();
+      });
+
+      document.getElementById('btnClearTerminal').addEventListener('click', () => {
+        state.terminalLines = [];
+        if (state.uiState === 'runtime_error') state.uiState = 'normal';
+        renderTerminal();
+      });
+
+      document.getElementById('btnStopVm').addEventListener('click', () => {
+        state.terminalLines.push({ cls: 'term-err', text: 'Execution stopped by user (:runner VM reset).' });
+        renderTerminal();
+      });
+
+      document.getElementById('terminalForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('terminalInput');
+        if (!input.value.trim()) return;
+        state.terminalLines.push({ cls: 'term-in', text: input.value });
+        input.value = '';
+        renderTerminal();
+      });
+
+      document.getElementById('btnCloseSheet').addEventListener('click', closeSheet);
+      sheetBackdrop.addEventListener('click', (e) => {
+        if (e.target === sheetBackdrop) closeSheet();
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
