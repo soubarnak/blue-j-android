@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BlueJ Android</string>
+    <string name="nav_diagram">Diagram</string>
+    <string name="nav_editor">Editor</string>
+    <string name="nav_terminal">Terminal</string>
+    <string name="nav_projects">Projects</string>
+    <string name="action_new_class_short">+ Class</string>
+    <string name="action_new_class_full">New Class...</string>
+    <string name="action_compile">Compile</string>
+    <string name="action_reset_vm">Reset VM</string>
+    <string name="cd_reset_vm">Reset Virtual Machine</string>
+    <string name="cd_project_menu">Project Menu</string>
+    <string name="cd_compile">Compile Project</string>
+    <string name="cd_new_class">Create New Class</string>
+    <string name="object_bench_title">Object Bench</string>
+    <string name="status_compiling">Compiling with ECJ &amp; D8...</string>
+    <string name="empty_project_title">No classes in this project</string>
+    <string name="create_first_class">+ Create First Class</string>
+</resources>
