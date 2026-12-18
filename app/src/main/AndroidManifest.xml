@@ -5,6 +5,11 @@
         android:allowBackup="true"
         android:label="BlueJ Android"
         android:supportsRtl="true">
+
+        <service
+            android:name=".runner.IsolatedRunnerService"
+            android:exported="false"
+            android:process=":runner" />
     </application>
 
 </manifest>
