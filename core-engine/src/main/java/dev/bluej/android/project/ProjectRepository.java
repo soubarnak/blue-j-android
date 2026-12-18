@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -55,10 +56,9 @@ public final class ProjectRepository {
                     List.of(),
                     Map.of("project.charset", "UTF-8")
             );
-            Files.writeString(
+            Files.write(
                     projectDir.resolve(PACKAGE_BLUEJ),
-                    PackageBluejCodec.serialize(initial),
-                    StandardCharsets.UTF_8
+                    PackageBluejCodec.serialize(initial).getBytes(StandardCharsets.UTF_8)
             );
             return new BlueJProject(projectName, projectDir, initial.targets(), initial.extraProperties());
         } catch (IOException e) {
@@ -76,7 +76,7 @@ public final class ProjectRepository {
                     .filter(Files::isDirectory)
                     .filter(dir -> Files.isRegularFile(dir.resolve(PACKAGE_BLUEJ)))
                     .sorted(Comparator.comparing(path -> path.getFileName().toString()))
-                    .toList();
+                    .collect(Collectors.toList());
             for (Path dir : dirs) {
                 projects.add(openProject(dir.getFileName().toString()));
             }
@@ -93,7 +93,7 @@ public final class ProjectRepository {
             throw new IllegalArgumentException("Project not found: " + projectName);
         }
         try {
-            String content = Files.readString(packageFile, StandardCharsets.UTF_8);
+            String content = new String(Files.readAllBytes(packageFile), StandardCharsets.UTF_8);
             PackageBluejCodec.PackageFile parsed = PackageBluejCodec.parse(content);
             return new BlueJProject(projectName, projectDir, parsed.targets(), parsed.extraProperties());
         } catch (IOException e) {
@@ -133,7 +133,7 @@ public final class ProjectRepository {
 
         Path javaFile = project.rootDir().resolve(className + ".java");
         try {
-            Files.writeString(javaFile, renderStarterSource(className, targetType), StandardCharsets.UTF_8);
+            Files.write(javaFile, renderStarterSource(className, targetType).getBytes(StandardCharsets.UTF_8));
             writePackageFile(project.rootDir(), updatedTargets, project.extraProperties());
             return card;
         } catch (IOException e) {
@@ -173,7 +173,7 @@ public final class ProjectRepository {
             throw new IllegalArgumentException("Project not found: " + projectName);
         }
         try (Stream<Path> walk = Files.walk(projectDir)) {
-            List<Path> paths = walk.sorted(Comparator.reverseOrder()).toList();
+            List<Path> paths = walk.sorted(Comparator.reverseOrder()).collect(Collectors.toList());
             for (Path path : paths) {
                 Files.deleteIfExists(path);
             }
@@ -224,10 +224,9 @@ public final class ProjectRepository {
             Map<String, String> extraProperties
     ) throws IOException {
         PackageBluejCodec.PackageFile updated = new PackageBluejCodec.PackageFile(targets, extraProperties);
-        Files.writeString(
+        Files.write(
                 projectDir.resolve(PACKAGE_BLUEJ),
-                PackageBluejCodec.serialize(updated),
-                StandardCharsets.UTF_8
+                PackageBluejCodec.serialize(updated).getBytes(StandardCharsets.UTF_8)
         );
     }
 

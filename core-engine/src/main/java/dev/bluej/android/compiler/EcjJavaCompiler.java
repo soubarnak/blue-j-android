@@ -3,6 +3,7 @@ package dev.bluej.android.compiler;
 import org.eclipse.jdt.core.compiler.CategorizedProblem;
 import org.eclipse.jdt.internal.compiler.CompilationResult;
 import org.eclipse.jdt.internal.compiler.ICompilerRequestor;
+import org.eclipse.jdt.internal.compiler.IErrorHandlingPolicy;
 import org.eclipse.jdt.internal.compiler.batch.FileSystem;
 import org.eclipse.jdt.internal.compiler.batch.Main;
 import org.eclipse.jdt.internal.compiler.util.Util;
@@ -65,7 +66,35 @@ public final class EcjJavaCompiler {
         PrintWriter err = new PrintWriter(stderrBuffer);
 
         String bootclasspathPath = bootclasspathJar.toAbsolutePath().toString();
-        Main main = new Main(out, err, false) {
+        Main main = createBatchMain(out, err, bootclasspathPath, diagnostics);
+
+        boolean compiled = main.compile(args.toArray(String[]::new));
+        if (!compiled && diagnostics.isEmpty()) {
+            String stderrText = stderrBuffer.toString().trim();
+            String message = stderrText.isEmpty() ? "ECJ compilation failed" : stderrText;
+            diagnostics.add(new CompileDiagnostic(sourceFiles.get(0).toString(), 1, 1, message));
+        }
+
+        boolean success = compiled && diagnostics.isEmpty();
+        List<Path> classFiles = success ? collectClassFiles(outputDir) : List.of();
+        return new CompileResult(success, diagnostics, classFiles);
+    }
+
+    Main createBatchMain(
+            PrintWriter out,
+            PrintWriter err,
+            String bootclasspathPath,
+            List<CompileDiagnostic> diagnostics
+    ) {
+        return new Main(out, err, false) {
+            @Override
+            public IErrorHandlingPolicy getHandlingPolicy() {
+                if (this.compilerOptions != null) {
+                    this.compilerOptions.requestedSourceVersion = null;
+                }
+                return super.getHandlingPolicy();
+            }
+
             @Override
             protected ArrayList<FileSystem.Classpath> handleBootclasspath(
                     ArrayList<String> bootclasspaths,
@@ -108,17 +137,6 @@ public final class EcjJavaCompiler {
                 };
             }
         };
-
-        boolean compiled = main.compile(args.toArray(String[]::new));
-        if (!compiled && diagnostics.isEmpty()) {
-            String stderrText = stderrBuffer.toString().trim();
-            String message = stderrText.isEmpty() ? "ECJ compilation failed" : stderrText;
-            diagnostics.add(new CompileDiagnostic(sourceFiles.get(0).toString(), 1, 1, message));
-        }
-
-        boolean success = compiled && diagnostics.isEmpty();
-        List<Path> classFiles = success ? collectClassFiles(outputDir) : List.of();
-        return new CompileResult(success, diagnostics, classFiles);
     }
 
     private static List<String> buildCompilerArgs(
@@ -181,7 +199,7 @@ public final class EcjJavaCompiler {
                     .filter(Files::isRegularFile)
                     .filter(p -> p.getFileName().toString().endsWith(".class"))
                     .sorted(Comparator.comparing(Path::toString))
-                    .toList();
+                    .collect(Collectors.toList());
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to list compiled .class files in " + outputDir, e);
         }

@@ -21,6 +21,7 @@ import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.Paths
 
 /**
  * Orchestrates project lifecycle, ECJ/D8 compilation, `:runner` VM execution,
@@ -515,7 +516,7 @@ class BlueJViewModel(
     private fun countDiagnosticsByClass(diagnostics: List<CompileDiagnostic>): Map<String, Int> {
         val counts = mutableMapOf<String, Int>()
         for (diagnostic in diagnostics) {
-            val fileName = Path.of(diagnostic.filePath()).fileName?.toString() ?: continue
+            val fileName = Paths.get(diagnostic.filePath()).fileName?.toString() ?: continue
             val className = fileName.removeSuffix(".java")
             counts[className] = (counts[className] ?: 0) + 1
         }

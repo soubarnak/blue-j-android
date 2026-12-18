@@ -62,6 +62,7 @@ public class JavaStructureParser {
                 CompilerOptions.OPTION_Compliance, CompilerOptions.VERSION_17,
                 CompilerOptions.OPTION_TargetPlatform, CompilerOptions.VERSION_17
         ));
+        this.compilerOptions.requestedSourceVersion = null;
     }
 
     /**
