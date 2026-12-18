@@ -1,6 +1,6 @@
 # Build Core BlueJ for Android (Milestone 1)
 
-Tests: python3 scripts/run_junit.py {report} {files}
+Tests: python3 scripts/run_junit.py --report {report} {files}
 
 ## Goal
 Deliver Milestone 1 of BlueJ for Android (`blue-j-android`): a hybrid pure-Java core engine and Kotlin/Jetpack Compose Android application (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) that reads and writes desktop-compatible `package.bluej` projects, renders the BlueJ Class Diagram and Object Bench, edits Java with BlueJ scope colouring, compiles Java 17 offline via ECJ + D8, and executes student code (`main()` and interactive Object Bench instantiation/method calls) inside an isolated `:runner` Android process (`InMemoryDexClassLoader` + PID termination) with Terminal I/O and Reset/Stop VM controls.
