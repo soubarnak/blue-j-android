@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -92,6 +93,8 @@ public final class RunnerEngine {
             return InvocationResult.successValue(targetClass.getName(), instance);
         } catch (TimeoutException e) {
             return InvocationResult.failure("Constructor timed out after " + timeoutMillis + " ms");
+        } catch (CancellationException e) {
+            return InvocationResult.failure("Constructor execution cancelled");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return InvocationResult.failure("Constructor execution interrupted");
@@ -136,6 +139,8 @@ public final class RunnerEngine {
             return InvocationResult.successValue(returnType.getName(), result);
         } catch (TimeoutException e) {
             return InvocationResult.failure("Method '" + methodName + "' timed out after " + timeoutMillis + " ms");
+        } catch (CancellationException e) {
+            return InvocationResult.failure("Method '" + methodName + "' execution cancelled");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return InvocationResult.failure("Method execution interrupted");
@@ -209,6 +214,12 @@ public final class RunnerEngine {
                 }
                 stdinStream.close();
                 return InvocationResult.failure("Execution timed out after " + timeoutMillis + " ms");
+            } catch (CancellationException e) {
+                if (future != null) {
+                    future.cancel(true);
+                }
+                stdinStream.close();
+                return InvocationResult.failure("Execution cancelled");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 if (future != null) {

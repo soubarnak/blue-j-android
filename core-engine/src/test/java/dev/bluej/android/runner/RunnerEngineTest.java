@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -297,6 +298,124 @@ class RunnerEngineTest {
             invoke(engine, "resetVm");
             assertEquals(0, invoke(benchStore, "size"), "Expected ObjectBenchStore to be cleared on resetVm()");
             assertEquals(Boolean.FALSE, invoke(benchStore, "contains", new Class<?>[]{String.class}, "holder1"));
+        }
+    }
+
+    @Test
+    void test_ac15_cancelsActiveExecutionAndClearsObjectBenchOnResetVm(@TempDir Path tempDir)
+            throws Exception {
+        Path classesDir = compileSources(tempDir, "ActiveWaiter.java", """
+                public class ActiveWaiter {
+                    public ActiveWaiter() {}
+
+                    public String blockUntilInterrupted() {
+                        System.out.println("METHOD_STARTED");
+                        System.out.flush();
+                        while (!Thread.currentThread().isInterrupted()) {
+                            try {
+                                Thread.sleep(25);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                return "interrupted";
+                            }
+                        }
+                        return "done";
+                    }
+
+                    public static void main(String[] args) {
+                        System.out.println("MAIN_STARTED");
+                        System.out.flush();
+                        while (!Thread.currentThread().isInterrupted()) {
+                            try {
+                                Thread.sleep(25);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                return;
+                            }
+                        }
+                    }
+                }
+                """);
+
+        try (URLClassLoader classLoader = new URLClassLoader(new URL[]{classesDir.toUri().toURL()})) {
+            Class<?> benchStoreClass = loadClass("dev.bluej.android.runner.ObjectBenchStore");
+            Class<?> runnerEngineClass = loadClass("dev.bluej.android.runner.RunnerEngine");
+
+            Object benchStore = newInstance(benchStoreClass);
+            Object engine = newInstance(
+                    runnerEngineClass,
+                    new Class<?>[]{ClassLoader.class, benchStoreClass, long.class},
+                    classLoader,
+                    benchStore,
+                    10_000L
+            );
+
+            Object ctorResult = invoke(
+                    engine,
+                    "instantiate",
+                    new Class<?>[]{String.class, String.class, List.class},
+                    "ActiveWaiter",
+                    "waiter1",
+                    List.of()
+            );
+            assertEquals(Boolean.TRUE, invoke(ctorResult, "success"));
+            assertEquals(1, invoke(benchStore, "size"));
+
+            CountDownLatch mainStarted = new CountDownLatch(1);
+            Consumer<Object> listener = event -> {
+                if (String.valueOf(invoke(event, "text")).contains("MAIN_STARTED")) {
+                    mainStarted.countDown();
+                }
+            };
+
+            ExecutorService executor = Executors.newSingleThreadExecutor();
+            try {
+                Future<Object> mainFuture = executor.submit(() -> invoke(
+                        engine,
+                        "runMain",
+                        new Class<?>[]{String.class, String[].class, Consumer.class},
+                        "ActiveWaiter",
+                        new String[0],
+                        listener
+                ));
+
+                assertTrue(mainStarted.await(5, TimeUnit.SECONDS), "Expected main() to start before resetVm()");
+                invoke(engine, "resetVm");
+
+                Object mainResult = mainFuture.get(5, TimeUnit.SECONDS);
+                assertEquals(Boolean.FALSE, invoke(mainResult, "success"),
+                        "Expected cancelled main() to return failed InvocationResult");
+                String mainError = String.valueOf(invoke(mainResult, "errorMessage")).toLowerCase();
+                assertTrue(mainError.contains("cancel"),
+                        "Expected cancellation error message, got: " + mainError);
+                assertEquals(0, invoke(benchStore, "size"), "Expected ObjectBenchStore to be cleared on resetVm()");
+            } finally {
+                executor.shutdownNow();
+            }
+        }
+    }
+
+    @Test
+    void test_ac15_rejectsNonPositiveTimeoutMillis(@TempDir Path tempDir) throws Exception {
+        try (URLClassLoader classLoader = new URLClassLoader(new URL[]{tempDir.toUri().toURL()})) {
+            Class<?> benchStoreClass = loadClass("dev.bluej.android.runner.ObjectBenchStore");
+            Class<?> runnerEngineClass = loadClass("dev.bluej.android.runner.RunnerEngine");
+            Object benchStore = newInstance(benchStoreClass);
+
+            assertThrows(IllegalArgumentException.class, () -> newInstance(
+                    runnerEngineClass,
+                    new Class<?>[]{ClassLoader.class, benchStoreClass, long.class},
+                    classLoader,
+                    benchStore,
+                    0L
+            ));
+            assertThrows(IllegalArgumentException.class, () -> newInstance(
+                    runnerEngineClass,
+                    new Class<?>[]{ClassLoader.class, benchStoreClass, long.class},
+                    classLoader,
+                    benchStore,
+                    -100L
+            ));
         }
     }
 
